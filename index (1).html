@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Сімейний Капітал — Telegram Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #f4f6f9);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #ffffff);
+            --text-color: var(--tg-theme-text-color, #111827);
+            --hint-color: var(--tg-theme-hint-color, #6b7280);
+            --button-color: var(--tg-theme-button-color, #2563eb);
+            --button-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            padding-bottom: 84px;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .card {
+            background-color: var(--secondary-bg);
+            border-radius: 18px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+            border: 1px solid rgba(128, 128, 128, 0.12);
+        }
+        .btn-primary {
+            background-color: var(--button-color);
+            color: var(--button-text);
+        }
+        .hint-text {
+            color: var(--hint-color);
+        }
+        .bottom-nav {
+            background-color: var(--secondary-bg);
+            border-top: 1px solid rgba(128, 128, 128, 0.15);
+            backdrop-filter: blur(12px);
+        }
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(4px);
+        }
+        .modal-sheet {
+            background-color: var(--secondary-bg);
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        input, select, textarea {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            border: 1px solid rgba(128, 128, 128, 0.25);
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--button-color);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 px-4 py-3 flex items-center justify-between card rounded-none border-x-0 border-t-0">
+        <div class="flex items-center gap-2.5" onclick="openPartnersModal()">
+            <div class="flex -space-x-2">
+                <span id="headerAvatar1" class="w-9 h-9 rounded-full bg-blue-500/20 flex items-center justify-center text-lg border-2 border-white dark:border-gray-800">👨🏻</span>
+                <span id="headerAvatar2" class="w-9 h-9 rounded-full bg-pink-500/20 flex items-center justify-center text-lg border-2 border-white dark:border-gray-800">👩🏻</span>
+            </div>
+            <div>
+                <h1 class="text-sm font-bold leading-tight">Сімейний Капітал</h1>
+                <p id="headerPartnersText" class="text-xs hint-text">Олексій & Олена • Натисніть для зміни</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button onclick="openSyncModal()" class="p-2 rounded-full bg-blue-500/10 text-blue-500 active:scale-95 transition" title="Синхронізація з партнером">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+            </button>
+            <button onclick="openTransactionModal()" class="px-3 py-1.5 rounded-full btn-primary text-xs font-semibold flex items-center gap-1 active:scale-95 transition shadow-sm">
+                <span>+ Запис</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="p-4 space-y-4">
+
+        <!-- TAB 1: ОГЛЯД (DASHBOARD) -->
+        <section id="tab-overview" class="space-y-4">
+            <!-- Total Balance Card -->
+            <div class="card p-5 bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-none shadow-lg">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-xs uppercase tracking-wider text-blue-100 font-medium">Загальний баланс сім'ї</p>
+                        <h2 id="totalBalanceDisplay" class="text-3xl font-extrabold mt-1">0 ₴</h2>
+                    </div>
+                    <span class="px-2.5 py-1 bg-white/20 rounded-full text-xs font-medium backdrop-blur-sm">Грудень 2026</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/15">
+                    <div>
+                        <p class="text-xs text-blue-100">Надходження</p>
+                        <p id="totalIncomeDisplay" class="text-base font-bold text-emerald-300 mt-0.5">+0 ₴</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-blue-100">Витрати</p>
+                        <p id="totalExpenseDisplay" class="text-base font-bold text-rose-300 mt-0.5">-0 ₴</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Partners Contribution -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="card p-3.5">
+                    <div class="flex items-center gap-2">
+                        <span id="p1AvatarCard" class="text-xl">👨🏻</span>
+                        <span id="p1NameCard" class="text-sm font-bold truncate">Олексій</span>
+                    </div>
+                    <div class="mt-2.5 space-y-1 text-xs">
+                        <div class="flex justify-between">
+                            <span class="hint-text">Дохід:</span>
+                            <span id="p1Income" class="font-semibold text-emerald-600">+0 ₴</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="hint-text">Витрати:</span>
+                            <span id="p1Expense" class="font-semibold text-rose-500">-0 ₴</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card p-3.5">
+                    <div class="flex items-center gap-2">
+                        <span id="p2AvatarCard" class="text-xl">👩🏻</span>
+                        <span id="p2NameCard" class="text-sm font-bold truncate">Олена</span>
+                    </div>
+                    <div class="mt-2.5 space-y-1 text-xs">
+                        <div class="flex justify-between">
+                            <span class="hint-text">Дохід:</span>
+                            <span id="p2Income" class="font-semibold text-emerald-600">+0 ₴</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="hint-text">Витрати:</span>
+                            <span id="p2Expense" class="font-semibold text-rose-500">-0 ₴</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Overview of Goals & Bills -->
+            <div class="card p-4">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-bold">Головні цілі та рахунки</h3>
+                    <button onclick="switchTab('goals')" class="text-xs font-semibold text-blue-500">Усі &rarr;</button>
+                </div>
+                <div id="overviewGoalsPreview" class="space-y-3"></div>
+            </div>
+
+            <!-- Recent Transactions -->
+            <div class="card p-4">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-bold">Останні операції</h3>
+                    <select id="txFilterPartner" onchange="renderTransactions()" class="text-xs rounded-lg px-2 py-1">
+                        <option value="all">Усі (Сім'я)</option>
+                        <option value="p1" id="filterP1Opt">Олексій</option>
+                        <option value="p2" id="filterP2Opt">Олена</option>
+                    </select>
+                </div>
+                <div id="transactionsList" class="space-y-2.5"></div>
+            </div>
+        </section>
+
+        <!-- TAB 2: ЦІЛІ, ОРЕНДА ТА БОРГИ (КАСТОМІЗАЦІЯ) -->
+        <section id="tab-goals" class="hidden space-y-5">
+            <!-- Savings Goals Section -->
+            <div>
+                <div class="flex justify-between items-center mb-2.5">
+                    <h2 class="text-base font-bold">🎯 Цілі заощаджень</h2>
+                    <button onclick="openGoalModal()" class="px-3 py-1.5 rounded-xl btn-primary text-xs font-semibold active:scale-95 transition">+ Нова ціль</button>
+                </div>
+                <div id="goalsList" class="space-y-3"></div>
+            </div>
+
+            <!-- Rent & Recurring Bills -->
+            <div>
+                <div class="flex justify-between items-center mb-2.5">
+                    <h2 class="text-base font-bold">🏠 Оренда та регулярні рахунки</h2>
+                    <button onclick="openBillModal()" class="px-3 py-1.5 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-semibold active:scale-95 transition">+ Рахунок</button>
+                </div>
+                <div id="billsList" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Debts & Credits -->
+            <div>
+                <div class="flex justify-between items-center mb-2.5">
+                    <h2 class="text-base font-bold">💳 Борги та кредити</h2>
+                    <button onclick="openDebtModal()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-semibold active:scale-95 transition">+ Борг</button>
+                </div>
+                <div id="debtsList" class="space-y-3"></div>
+            </div>
+
+            <!-- Custom Categories Management -->
+            <div class="card p-4">
+                <div class="flex justify-between items-center mb-3">
+                    <div>
+                        <h3 class="text-sm font-bold">🏷️ Кастомізація категорій</h3>
+                        <p class="text-xs hint-text">Додавайте власні категорії доходів та витрат</p>
+                    </div>
+                    <button onclick="openCategoryModal()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 text-xs font-semibold">+ Категорія</button>
+                </div>
+                <div id="categoriesTags" class="flex flex-wrap gap-1.5"></div>
+            </div>
+        </section>
+
+        <!-- TAB 3: СТАТИСТИКА -->
+        <section id="tab-stats" class="hidden space-y-4">
+            <div class="card p-4">
+                <h3 class="text-sm font-bold mb-3">Витрати за категоріями</h3>
+                <div class="relative h-56 flex items-center justify-center">
+                    <canvas id="expenseChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card p-4">
+                <h3 class="text-sm font-bold mb-3">Порівняння доходів і витрат</h3>
+                <div class="relative h-52">
+                    <canvas id="partnerChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card p-4">
+                <h3 class="text-sm font-bold mb-2">Деталізація по категоріях</h3>
+                <div id="categoryBreakdownList" class="space-y-2.5 mt-3"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: РОЗУМНИЙ ПОМІЧНИК -->
+        <section id="tab-advisor" class="hidden space-y-4">
+            <!-- 50/30/20 Rule Card -->
+            <div class="card p-4">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-xl">🧠</span>
+                    <h3 class="text-base font-bold">Аудит за правилом 50 / 30 / 20</h3>
+                </div>
+                <p class="text-xs hint-text mb-4">Оптимальний розподіл сімейного доходу: 50% на базові потреби, 30% на бажання, 20% у заощадження та погашення боргів.</p>
+                <div id="rule503020Container" class="space-y-3"></div>
+            </div>
+
+            <!-- Fair Split Calculator -->
+            <div class="card p-4">
+                <div class="flex items-center gap-2 mb-2">
+                    <span class="text-xl">⚖️</span>
+                    <h3 class="text-base font-bold">Справедливий розподіл рахунків</h3>
+                </div>
+                <p class="text-xs hint-text mb-3">Розрахунок внеску кожного партнера пропорційно до його доходу:</p>
+                <div id="fairSplitContainer" class="p-3 rounded-xl bg-blue-500/10 text-xs space-y-2"></div>
+            </div>
+
+            <!-- Actionable Tips -->
+            <div class="card p-4 space-y-3">
+                <h3 class="text-base font-bold">💡 Персональні поради для вашої сім'ї</h3>
+                <div id="smartTipsList" class="space-y-2.5"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bottom-nav px-2 py-1.5 flex justify-around items-center">
+        <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn flex flex-col items-center p-1.5 text-blue-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+            <span class="text-[10px] font-semibold mt-0.5">Огляд</span>
+        </button>
+        <button onclick="switchTab('goals')" id="nav-goals" class="nav-btn flex flex-col items-center p-1.5 hint-text">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+            <span class="text-[10px] font-semibold mt-0.5">Цілі та Плани</span>
+        </button>
+        <button onclick="switchTab('stats')" id="nav-stats" class="nav-btn flex flex-col items-center p-1.5 hint-text">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
+            <span class="text-[10px] font-semibold mt-0.5">Статистика</span>
+        </button>
+        <button onclick="switchTab('advisor')" id="nav-advisor" class="nav-btn flex flex-col items-center p-1.5 hint-text">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+            <span class="text-[10px] font-semibold mt-0.5">Порадник</span>
+        </button>
+    </nav>
+
+    <!-- MODAL: ADD/EDIT TRANSACTION -->
+    <div id="transactionModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+        <div class="modal-sheet w-full max-w-md p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold">Новий запис</h3>
+                <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-500/10 text-sm">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-500/10">
+                <button type="button" id="txTypeExpense" onclick="setTxType('expense')" class="py-2 rounded-lg text-xs font-bold bg-rose-500 text-white transition">Витрата</button>
+                <button type="button" id="txTypeIncome" onclick="setTxType('income')" class="py-2 rounded-lg text-xs font-bold hint-text transition">Надходження</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs hint-text block mb-1">Сума (₴)</label>
+                    <input type="number" id="txAmount" placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl text-lg font-bold">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Хто</label>
+                        <select id="txPartner" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                            <option value="p1" id="txP1Opt">Олексій</option>
+                            <option value="p2" id="txP2Opt">Олена</option>
+                            <option value="shared">Спільний</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Категорія</label>
+                        <select id="txCategory" class="w-full px-3 py-2.5 rounded-xl text-sm"></select>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs hint-text block mb-1">Коментар</label>
+                    <input type="text" id="txNote" placeholder="Наприклад: Продукти в Сільпо" class="w-full px-3.5 py-2.5 rounded-xl text-sm">
+                </div>
+            </div>
+            <button onclick="saveTransaction()" class="w-full py-3 rounded-xl btn-primary font-bold text-sm shadow-md active:scale-98 transition">Зберегти запис</button>
+        </div>
+    </div>
+
+    <!-- MODAL: CUSTOMIZE SAVINGS GOAL -->
+    <div id="goalModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+        <div class="modal-sheet w-full max-w-md p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 id="goalModalTitle" class="text-base font-bold">Налаштування цілі</h3>
+                <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-500/10 text-sm">✕</button>
+            </div>
+            <input type="hidden" id="editGoalId">
+            <div class="space-y-3">
+                <div class="flex gap-2">
+                    <div class="w-20">
+                        <label class="text-xs hint-text block mb-1">Іконка</label>
+                        <select id="goalIcon" class="w-full px-2 py-2.5 rounded-xl text-lg text-center">
+                            <option value="🏖️">🏖️</option>
+                            <option value="🛡️">🛡️</option>
+                            <option value="🚗">🚗</option>
+                            <option value="🏡">🏡</option>
+                            <option value="💻">💻</option>
+                            <option value="👶">👶</option>
+                            <option value="💍">💍</option>
+                            <option value="🎓">🎓</option>
+                            <option value="💰">💰</option>
+                        </select>
+                    </div>
+                    <div class="flex-1">
+                        <label class="text-xs hint-text block mb-1">Назва цілі</label>
+                        <input type="text" id="goalTitle" placeholder="Наприклад: Відпустка в Карпатах" class="w-full px-3 py-2.5 rounded-xl text-sm font-semibold">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Вже накопичено (₴)</label>
+                        <input type="number" id="goalCurrent" placeholder="0" class="w-full px-3 py-2.5 rounded-xl text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Цільова сума (₴)</label>
+                        <input type="number" id="goalTarget" placeholder="50000" class="w-full px-3 py-2.5 rounded-xl text-sm font-bold">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Дедлайн</label>
+                        <input type="date" id="goalDeadline" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Колір шкали</label>
+                        <select id="goalColor" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                            <option value="bg-blue-500">Синій</option>
+                            <option value="bg-emerald-500">Смарагдовий</option>
+                            <option value="bg-purple-500">Фіолетовий</option>
+                            <option value="bg-amber-500">Золотий</option>
+                            <option value="bg-pink-500">Рожевий</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="deleteGoalBtn" onclick="deleteGoal()" class="hidden px-4 py-3 rounded-xl bg-rose-500/15 text-rose-600 font-bold text-sm">Видалити</button>
+                <button onclick="saveGoal()" class="flex-1 py-3 rounded-xl btn-primary font-bold text-sm shadow-md">Зберегти ціль</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD/EDIT BILL (RENT) -->
+    <div id="billModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+        <div class="modal-sheet w-full max-w-md p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 id="billModalTitle" class="text-base font-bold">Регулярний платіж / Оренда</h3>
+                <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-500/10 text-sm">✕</button>
+            </div>
+            <input type="hidden" id="editBillId">
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs hint-text block mb-1">Назва платежу</label>
+                    <input type="text" id="billTitle" placeholder="Наприклад: Оренда квартири" class="w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Сума (₴)</label>
+                        <input type="number" id="billAmount" placeholder="15000" class="w-full px-3 py-2.5 rounded-xl text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs hint-text block mb-1">День оплати (число)</label>
+                        <input type="number" id="billDueDay" min="1" max="31" placeholder="5" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs hint-text block mb-1">Хто оплачує</label>
+                    <select id="billPayer" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                        <option value="50/50">Спільно (50/50)</option>
+                        <option value="p1" id="billP1Opt">Олексій</option>
+                        <option value="p2" id="billP2Opt">Олена</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="deleteBillBtn" onclick="deleteBill()" class="hidden px-4 py-3 rounded-xl bg-rose-500/15 text-rose-600 font-bold text-sm">Видалити</button>
+                <button onclick="saveBill()" class="flex-1 py-3 rounded-xl btn-primary font-bold text-sm">Зберегти рахунок</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD/EDIT DEBT -->
+    <div id="debtModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+        <div class="modal-sheet w-full max-w-md p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 id="debtModalTitle" class="text-base font-bold">Налаштування боргу / кредиту</h3>
+                <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-500/10 text-sm">✕</button>
+            </div>
+            <input type="hidden" id="editDebtId">
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs hint-text block mb-1">Назва кредиту або боргу</label>
+                    <input type="text" id="debtTitle" placeholder="Наприклад: Розстрочка за техніку" class="w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Залишок боргу (₴)</label>
+                        <input type="number" id="debtRemaining" placeholder="12000" class="w-full px-3 py-2.5 rounded-xl text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Початкова сума (₴)</label>
+                        <input type="number" id="debtTotal" placeholder="24000" class="w-full px-3 py-2.5 rounded-xl text-sm font-bold">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Платіж в місяць (₴)</label>
+                        <input type="number" id="debtMonthly" placeholder="2000" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label class="text-xs hint-text block mb-1">Ставка (% річних)</label>
+                        <input type="number" id="debtRate" step="0.1" placeholder="0" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button id="deleteDebtBtn" onclick="deleteDebt()" class="hidden px-4 py-3 rounded-xl bg-rose-500/15 text-rose-600 font-bold text-sm">Видалити</button>
+                <button onclick="saveDebt()" class="flex-1 py-3 rounded-xl btn-primary font-bold text-sm">Зберегти борг</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD CUSTOM CATEGORY -->
+    <div id="categoryModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+        <div class="modal-sheet w-full max-w-md p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold">Нова категорія</h3>
+                <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-500/10 text-sm">✕</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-xs hint-text block mb-1">Тип категорії</label>
+                    <select id="catType" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                        <option value="expense">Витрата</option>
+                        <option value="income">Надходження (Дохід)</option>
+                    </select>
+                </div>
+                <div class="flex gap-2">
+                    <div class="w-20">
+                        <label class="text-xs hint-text block mb-1">Емодзі</label>
+                        <input type="text" id="catIcon" value="✨" maxlength="2" class="w-full px-2 py-2.5 rounded-xl text-center text-lg">
+                    </div>
+                    <div class="flex-1">
+                        <label class="text-xs hint-text block mb-1">Назва</label>
+                        <input type="text" id="catName" placeholder="Наприклад: Домашні улюбленці" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs hint-text block mb-1">Група за правилом 50/30/20 (для витрат)</label>
+                    <select id="catBucket" class="w-full px-3 py-2.5 rounded-xl text-sm">
+                        <option value="needs">Базові потреби (50%)</option>
+                        <option value="wants">Бажання та дозвілля (30%)</option>
+                        <option value="savings">Заощадження / Борги (20%)</option>
+                    </select>
+                </div>
+            </div>
+            <button onclick="saveCategory()" class="w-full py-3 rounded-xl btn-primary font-bold text-sm">Додати категорію</button>
+        </div>
+    </div>
+
+    <!-- MODAL: PARTNERS SETTINGS -->
+    <div id="partnersModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+        <div class="modal-sheet w-full max-w-md p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold">Профілі партнерів</h3>
+                <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-500/10 text-sm">✕</button>
+            </div>
+            <div class="space-y-3">
+                <div class="p-3 rounded-xl bg-blue-500/5 border border-blue-500/20 space-y-2">
+                    <p class="text-xs font-bold text-blue-600">Партнер 1 (Ви)</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="p1AvatarInput" maxlength="2" class="w-14 px-2 py-2 rounded-xl text-center text-lg">
+                        <input type="text" id="p1NameInput" placeholder="Ім'я" class="flex-1 px-3 py-2 rounded-xl text-sm font-semibold">
+                    </div>
+                </div>
+                <div class="p-3 rounded-xl bg-pink-500/5 border border-pink-500/20 space-y-2">
+                    <p class="text-xs font-bold text-pink-600">Партнер 2</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="p2AvatarInput" maxlength="2" class="w-14 px-2 py-2 rounded-xl text-center text-lg">
+                        <input type="text" id="p2NameInput" placeholder="Ім'я" class="flex-1 px-3 py-2 rounded-xl text-sm font-semibold">
+                    </div>
+                </div>
+            </div>
+            <button onclick="savePartners()" class="w-full py-3 rounded-xl btn-primary font-bold text-sm">Зберегти профілі</button>
+        </div>
+    </div>
+
+    <!-- MODAL: TELEGRAM SYNC -->
+    <div id="syncModal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-end justify-center">
+        <div class="modal-sheet w-full max-w-md p-5 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="text-base font-bold">🔄 Синхронізація в Telegram</h3>
+                <button onclick="closeAllModals()" class="p-1.5 rounded-full bg-gray-500/10 text-sm">✕</button>
+            </div>
+            <p class="text-xs hint-text">Надішліть актуальний стан бюджету партнеру в чат Telegram або вставте отриманий код від партнера для оновлення даних.</p>
+            <button onclick="shareStateToTelegram()" class="w-full py-3 rounded-xl bg-sky-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
+                <span>✈️ Надіслати код бюджету в Telegram</span>
+            </button>
+            <div class="pt-2 border-t border-gray-500/15 space-y-2">
+                <label class="text-xs font-semibold block">Імпортувати код від партнера:</label>
+                <textarea id="importSyncCode" rows="2" placeholder="Вставте код синхронізації сюди..." class="w-full p-2.5 rounded-xl text-xs"></textarea>
+                <button onclick="importStateFromCode()" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs">Оновити дані з коду</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram?.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            tg.BackButton.onClick(() => closeAllModals());
+        }
+
+        function haptic(type = 'light') {
+            if (tg?.HapticFeedback) {
+                if (type === 'success') tg.HapticFeedback.notificationOccurred('success');
+                else tg.HapticFeedback.impactOccurred(type);
+            }
+        }
+
+        const defaultState = {
+            partners: {
+                p1: { name: tg?.initDataUnsafe?.user?.first_name || 'Олексій', avatar: '👨🏻' },
+                p2: { name: 'Олена', avatar: '👩🏻' }
+            },
+            categories: [
+                { id: 'c1', name: 'Зарплата', icon: '💼', type: 'income', bucket: 'income' },
+                { id: 'c2', name: 'Фріланс / Бонус', icon: '🚀', type: 'income', bucket: 'income' },
+                { id: 'c3', name: 'Продукти', icon: '🛒', type: 'expense', bucket: 'needs' },
+                { id: 'c4', name: 'Оренда та Комуналка', icon: '🏠', type: 'expense', bucket: 'needs' },
+                { id: 'c5', name: 'Транспорт та Авто', icon: '⛽', type: 'expense', bucket: 'needs' },
+                { id: 'c6', name: 'Кафе та Доставка', icon: '🍕', type: 'expense', bucket: 'wants' },
+                { id: 'c7', name: 'Розваги та Покупки', icon: '🛍️', type: 'expense', bucket: 'wants' },
+                { id: 'c8', name: 'Здоровʼя та Спорт', icon: '💊', type: 'expense', bucket: 'needs' },
+                { id: 'c9', name: 'Заощадження', icon: '💰', type: 'expense', bucket: 'savings' }
+            ],
+            transactions: [
+                { id: 't1', type: 'income', amount: 42000, partner: 'p1', categoryId: 'c1', note: 'Аванс + ЗП', date: '2026-12-05' },
+                { id: 't2', type: 'income', amount: 34000, partner: 'p2', categoryId: 'c1', note: 'Зарплата', date: '2026-12-06' },
+                { id: 't3', type: 'expense', amount: 15000, partner: 'shared', categoryId: 'c4', note: 'Оренда квартири', date: '2026-12-07' },
+                { id: 't4', type: 'expense', amount: 4800, partner: 'p2', categoryId: 'c3', note: 'Закупівля продуктів', date: '2026-12-10' },
+                { id: 't5', type: 'expense', amount: 2200, partner: 'p1', categoryId: 'c6', note: 'Вечеря у вихідні', date: '2026-12-12' }
+            ],
+            goals: [
+                { id: 'g1', title: 'Фінансова подушка (6 міс.)', icon: '🛡️', current: 85000, target: 150000, deadline: '2027-06-01', color: 'bg-emerald-500' },
+                { id: 'g2', title: 'Відпустка в горах', icon: '🏖️', current: 18000, target: 40000, deadline: '2027-02-15', color: 'bg-blue-500' }
+            ],
+            bills: [
+                { id: 'b1', title: 'Оренда квартири', amount: 15000, dueDay: 5, payer: '50/50', paid: true },
+                { id: 'b2', title: 'Комунальні послуги + Інтернет', amount: 2800, dueDay: 15, payer: 'p1', paid: false }
+            ],
+            debts: [
+                { id: 'd1', title: 'Оплата частинами (Ноутбук)', remaining: 9000, total: 27000, monthly: 3000, rate: 0 }
+            ]
+        };
+
+        let state = JSON.parse(localStorage.getItem('family_capital_tg_v1')) || defaultState;
+        let currentTxType = 'expense';
+        let expenseChartInstance = null;
+        let partnerChartInstance = null;
+
+        function saveState() {
+            localStorage.setItem('family_capital_tg_v1', JSON.stringify(state));
+            renderAll();
+        }
+
+        function formatMoney(num) {
+            return Number(num || 0).toLocaleString('uk-UA') + ' ₴';
+        }
+
+        function switchTab(tabName) {
+            haptic('light');
+            ['overview', 'goals', 'stats', 'advisor'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+                const nav = document.getElementById(`nav-${t}`);
+                if (t === tabName) {
+                    nav.classList.add('text-blue-600');
+                    nav.classList.remove('hint-text');
+                } else {
+                    nav.classList.remove('text-blue-600');
+                    nav.classList.add('hint-text');
+                }
+            });
+            if (tabName === 'stats') renderCharts();
+            if (tabName === 'advisor') renderAdvisor();
+        }
+
+        function openModal(id) {
+            haptic('light');
+            document.getElementById(id).classList.remove('hidden');
+            if (tg?.BackButton) tg.BackButton.show();
+        }
+
+        function closeAllModals() {
+            document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.add('hidden'));
+            if (tg?.BackButton) tg.BackButton.hide();
+        }
+
+        // Render Header & Partner Labels
+        function renderPartnersUI() {
+            const { p1, p2 } = state.partners;
+            document.getElementById('headerAvatar1').textContent = p1.avatar;
+            document.getElementById('headerAvatar2').textContent = p2.avatar;
+            document.getElementById('headerPartnersText').textContent = `${p1.name} & ${p2.name} • Натисніть для зміни`;
+            document.getElementById('p1AvatarCard').textContent = p1.avatar;
+            document.getElementById('p1NameCard').textContent = p1.name;
+            document.getElementById('p2AvatarCard').textContent = p2.avatar;
+            document.getElementById('p2NameCard').textContent = p2.name;
+
+            document.getElementById('filterP1Opt').textContent = p1.name;
+            document.getElementById('filterP2Opt').textContent = p2.name;
+            document.getElementById('txP1Opt').textContent = p1.name;
+            document.getElementById('txP2Opt').textContent = p2.name;
+            document.getElementById('billP1Opt').textContent = p1.name;
+            document.getElementById('billP2Opt').textContent = p2.name;
+        }
+
+        function renderSummary() {
+            let totalInc = 0, totalExp = 0;
+            let p1Inc = 0, p1Exp = 0, p2Inc = 0, p2Exp = 0;
+
+            state.transactions.forEach(tx => {
+                if (tx.type === 'income') {
+                    totalInc += tx.amount;
+                    if (tx.partner === 'p1') p1Inc += tx.amount;
+                    if (tx.partner === 'p2') p2Inc += tx.amount;
+                } else {
+                    totalExp += tx.amount;
+                    if (tx.partner === 'p1') p1Exp += tx.amount;
+                    if (tx.partner === 'p2') p2Exp += tx.amount;
+                }
+            });
+
+            document.getElementById('totalBalanceDisplay').textContent = formatMoney(totalInc - totalExp);
+            document.getElementById('totalIncomeDisplay').textContent = '+' + formatMoney(totalInc);
+            document.getElementById('totalExpenseDisplay').textContent = '-' + formatMoney(totalExp);
+
+            document.getElementById('p1Income').textContent = '+' + formatMoney(p1Inc);
+            document.getElementById('p1Expense').textContent = '-' + formatMoney(p1Exp);
+            document.getElementById('p2Income').textContent = '+' + formatMoney(p2Inc);
+            document.getElementById('p2Expense').textContent = '-' + formatMoney(p2Exp);
+        }
+
+        function renderTransactions() {
+            const filter = document.getElementById('txFilterPartner').value;
+            const list = document.getElementById('transactionsList');
+            const filtered = state.transactions.filter(t => filter === 'all' || t.partner === filter).slice().reverse();
+
+            if (!filtered.length) {
+                list.innerHTML = `<p class="text-xs hint-text text-center py-4">Операцій поки немає</p>`;
+                return;
+            }
+
+            list.innerHTML = filtered.map(tx => {
+                const cat = state.categories.find(c => c.id === tx.categoryId) || { icon: '💸', name: 'Інше' };
+                const who = tx.partner === 'p1' ? state.partners.p1.name : tx.partner === 'p2' ? state.partners.p2.name : 'Спільне';
+                const isInc = tx.type === 'income';
+                return `
+                    <div class="flex items-center justify-between py-2 border-b border-gray-500/10 last:border-none">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-gray-500/10 flex items-center justify-center text-base">${cat.icon}</div>
+                            <div>
+                                <p class="text-xs font-bold">${tx.note || cat.name}</p>
+                                <p class="text-[11px] hint-text">${who} • ${cat.name}</p>
+                            </div>
+                        </div>
+                        <div class="text-right flex items-center gap-2">
+                            <span class="text-xs font-extrabold ${isInc ? 'text-emerald-600' : 'text-rose-500'}">
+                                ${isInc ? '+' : '-'}${formatMoney(tx.amount)}
+                            </span>
+                            <button onclick="deleteTransaction('${tx.id}')" class="text-[10px] hint-text hover:text-rose-500 px-1">✕</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderGoalsAndPlans() {
+            // Overview Preview
+            const preview = document.getElementById('overviewGoalsPreview');
+            preview.innerHTML = state.goals.slice(0, 2).map(g => {
+                const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="font-semibold">${g.icon} ${g.title}</span>
+                            <span class="font-bold">${pct}%</span>
+                        </div>
+                        <div class="w-full h-2 bg-gray-500/15 rounded-full overflow-hidden">
+                            <div class="h-full ${g.color} rounded-full" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Full Goals List
+            const goalsList = document.getElementById('goalsList');
+            goalsList.innerHTML = state.goals.map(g => {
+                const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+                return `
+                    <div class="card p-4 space-y-2.5">
+                        <div class="flex justify-between items-start">
+                            <div class="flex items-center gap-2">
+                                <span class="text-2xl">${g.icon}</span>
+                                <div>
+                                    <h4 class="text-sm font-bold">${g.title}</h4>
+                                    <p class="text-[11px] hint-text">Дедлайн: ${g.deadline || 'Не вказано'}</p>
+                                </div>
+                            </div>
+                            <button onclick="openGoalModal('${g.id}')" class="p-1.5 rounded-lg bg-gray-500/10 text-xs font-semibold">✏️ Змінити</button>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold mb-1">
+                                <span>${formatMoney(g.current)} / ${formatMoney(g.target)}</span>
+                                <span class="text-blue-600">${pct}%</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-gray-500/15 rounded-full overflow-hidden">
+                                <div class="h-full ${g.color} rounded-full transition-all" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button onclick="adjustGoalAmount('${g.id}', 1000)" class="flex-1 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 text-xs font-bold">+1 000 ₴</button>
+                            <button onclick="adjustGoalAmount('${g.id}', 5000)" class="flex-1 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 text-xs font-bold">+5 000 ₴</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Bills List
+            const billsList = document.getElementById('billsList');
+            billsList.innerHTML = state.bills.map(b => {
+                const payerLabel = b.payer === 'p1' ? state.partners.p1.name : b.payer === 'p2' ? state.partners.p2.name : '50/50';
+                return `
+                    <div class="card p-3.5 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <button onclick="toggleBillPaid('${b.id}')" class="w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs ${b.paid ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-gray-400'}">
+                                ${b.paid ? '✓' : ''}
+                            </button>
+                            <div>
+                                <p class="text-xs font-bold ${b.paid ? 'line-through opacity-60' : ''}">${b.title}</p>
+                                <p class="text-[11px] hint-text">До ${b.dueDay}-го числа • ${payerLabel}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-extrabold">${formatMoney(b.amount)}</span>
+                            <button onclick="openBillModal('${b.id}')" class="p-1 text-xs hint-text">✏️</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Debts List
+            const debtsList = document.getElementById('debtsList');
+            debtsList.innerHTML = state.debts.map(d => {
+                const paidAmt = Math.max(0, d.total - d.remaining);
+                const pct = d.total > 0 ? Math.min(100, Math.round((paidAmt / d.total) * 100)) : 0;
+                return `
+                    <div class="card p-4 space-y-2.5">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="text-sm font-bold">${d.title}</h4>
+                                <p class="text-[11px] hint-text">Платіж: ${formatMoney(d.monthly)}/міс • Ставка: ${d.rate}%</p>
+                            </div>
+                            <button onclick="openDebtModal('${d.id}')" class="p-1.5 rounded-lg bg-gray-500/10 text-xs">✏️</button>
+                        </div>
+                        <div class="flex justify-between text-xs font-semibold">
+                            <span>Залишилось: <strong class="text-rose-500">${formatMoney(d.remaining)}</strong></span>
+                            <span>Погашено: ${pct}%</span>
+                        </div>
+                        <div class="w-full h-2 bg-gray-500/15 rounded-full overflow-hidden">
+                            <div class="h-full bg-rose-500 rounded-full" style="width: ${pct}%"></div>
+                        </div>
+                        <button onclick="payDebtMonthly('${d.id}')" class="w-full py-1.5 rounded-lg bg-blue-500/15 text-blue-600 text-xs font-bold">
+                            Внести платіж (${formatMoney(d.monthly)})
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            // Categories Tags
+            document.getElementById('categoriesTags').innerHTML = state.categories.map(c => `
+                <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-gray-500/10 flex items-center gap-1">
+                    ${c.icon} ${c.name}
+                </span>
+            `).join('');
+        }
+
+        // Transactions Logic
+        function openTransactionModal() {
+            setTxType('expense');
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txNote').value = '';
+            openModal('transactionModal');
+        }
+
+        function setTxType(type) {
+            currentTxType = type;
+            const expBtn = document.getElementById('txTypeExpense');
+            const incBtn = document.getElementById('txTypeIncome');
+            if (type === 'expense') {
+                expBtn.className = 'py-2 rounded-lg text-xs font-bold bg-rose-500 text-white transition';
+                incBtn.className = 'py-2 rounded-lg text-xs font-bold hint-text transition';
+            } else {
+                incBtn.className = 'py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white transition';
+                expBtn.className = 'py-2 rounded-lg text-xs font-bold hint-text transition';
+            }
+            const catSelect = document.getElementById('txCategory');
+            catSelect.innerHTML = state.categories
+                .filter(c => c.type === type)
+                .map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`)
+                .join('');
+        }
+
+        function saveTransaction() {
+            const amount = parseFloat(document.getElementById('txAmount').value);
+            if (!amount || amount <= 0) return;
+            state.transactions.push({
+                id: 't' + Date.now(),
+                type: currentTxType,
+                amount,
+                partner: document.getElementById('txPartner').value,
+                categoryId: document.getElementById('txCategory').value,
+                note: document.getElementById('txNote').value.trim(),
+                date: new Date().toISOString().split('T')[0]
+            });
+            haptic('success');
+            closeAllModals();
+            saveState();
+        }
+
+        function deleteTransaction(id) {
+            state.transactions = state.transactions.filter(t => t.id !== id);
+            haptic('light');
+            saveState();
+        }
+
+        // Goals Customization Logic
+        function openGoalModal(goalId = null) {
+            document.getElementById('editGoalId').value = goalId || '';
+            const delBtn = document.getElementById('deleteGoalBtn');
+            if (goalId) {
+                const g = state.goals.find(x => x.id === goalId);
+                document.getElementById('goalModalTitle').textContent = 'Редагувати ціль';
+                document.getElementById('goalIcon').value = g.icon;
+                document.getElementById('goalTitle').value = g.title;
+                document.getElementById('goalCurrent').value = g.current;
+                document.getElementById('goalTarget').value = g.target;
+                document.getElementById('goalDeadline').value = g.deadline || '';
+                document.getElementById('goalColor').value = g.color;
+                delBtn.classList.remove('hidden');
+            } else {
+                document.getElementById('goalModalTitle').textContent = 'Нова ціль заощаджень';
+                document.getElementById('goalIcon').value = '🎯';
+                document.getElementById('goalTitle').value = '';
+                document.getElementById('goalCurrent').value = 0;
+                document.getElementById('goalTarget').value = '';
+                document.getElementById('goalDeadline').value = '';
+                document.getElementById('goalColor').value = 'bg-blue-500';
+                delBtn.classList.add('hidden');
+            }
+            openModal('goalModal');
+        }
+
+        function saveGoal() {
+            const id = document.getElementById('editGoalId').value;
+            const title = document.getElementById('goalTitle').value.trim();
+            const target = parseFloat(document.getElementById('goalTarget').value);
+            if (!title || !target) return;
+
+            const goalObj = {
+                id: id || 'g' + Date.now(),
+                icon: document.getElementById('goalIcon').value,
+                title,
+                current: parseFloat(document.getElementById('goalCurrent').value) || 0,
+                target,
+                deadline: document.getElementById('goalDeadline').value,
+                color: document.getElementById('goalColor').value
+            };
+
+            if (id) {
+                const idx = state.goals.findIndex(x => x.id === id);
+                state.goals[idx] = goalObj;
+            } else {
+                state.goals.push(goalObj);
+            }
+            haptic('success');
+            closeAllModals();
+            saveState();
+        }
+
+        function deleteGoal() {
+            const id = document.getElementById('editGoalId').value;
+            state.goals = state.goals.filter(g => g.id !== id);
+            closeAllModals();
+            saveState();
+        }
+
+        function adjustGoalAmount(id, delta) {
+            const g = state.goals.find(x => x.id === id);
+            if (g) {
+                g.current += delta;
+                haptic('success');
+                saveState();
+            }
+        }
+
+        // Bills Logic
+        function openBillModal(billId = null) {
+            document.getElementById('editBillId').value = billId || '';
+            const delBtn = document.getElementById('deleteBillBtn');
+            if (billId) {
+                const b = state.bills.find(x => x.id === billId);
+                document.getElementById('billTitle').value = b.title;
+                document.getElementById('billAmount').value = b.amount;
+                document.getElementById('billDueDay').value = b.dueDay;
+                document.getElementById('billPayer').value = b.payer;
+                delBtn.classList.remove('hidden');
+            } else {
+                document.getElementById('billTitle').value = '';
+                document.getElementById('billAmount').value = '';
+                document.getElementById('billDueDay').value = 5;
+                document.getElementById('billPayer').value = '50/50';
+                delBtn.classList.add('hidden');
+            }
+            openModal('billModal');
+        }
+
+        function saveBill() {
+            const id = document.getElementById('editBillId').value;
+            const title = document.getElementById('billTitle').value.trim();
+            const amount = parseFloat(document.getElementById('billAmount').value);
+            if (!title || !amount) return;
+
+            const existing = id ? state.bills.find(x => x.id === id) : null;
+            const billObj = {
+                id: id || 'b' + Date.now(),
+                title,
+                amount,
+                dueDay: parseInt(document.getElementById('billDueDay').value) || 1,
+                payer: document.getElementById('billPayer').value,
+                paid: existing ? existing.paid : false
+            };
+
+            if (id) {
+                const idx = state.bills.findIndex(x => x.id === id);
+                state.bills[idx] = billObj;
+            } else {
+                state.bills.push(billObj);
+            }
+            haptic('success');
+            closeAllModals();
+            saveState();
+        }
+
+        function deleteBill() {
+            const id = document.getElementById('editBillId').value;
+            state.bills = state.bills.filter(b => b.id !== id);
+            closeAllModals();
+            saveState();
+        }
+
+        function toggleBillPaid(id) {
+            const b = state.bills.find(x => x.id === id);
+            if (b) {
+                b.paid = !b.paid;
+                haptic('light');
+                saveState();
+            }
+        }
+
+        // Debts Logic
+        function openDebtModal(debtId = null) {
+            document.getElementById('editDebtId').value = debtId || '';
+            const delBtn = document.getElementById('deleteDebtBtn');
+            if (debtId) {
+                const d = state.debts.find(x => x.id === debtId);
+                document.getElementById('debtTitle').value = d.title;
+                document.getElementById('debtRemaining').value = d.remaining;
+                document.getElementById('debtTotal').value = d.total;
+                document.getElementById('debtMonthly').value = d.monthly;
+                document.getElementById('debtRate').value = d.rate;
+                delBtn.classList.remove('hidden');
+            } else {
+                document.getElementById('debtTitle').value = '';
+                document.getElementById('debtRemaining').value = '';
+                document.getElementById('debtTotal').value = '';
+                document.getElementById('debtMonthly').value = '';
+                document.getElementById('debtRate').value = 0;
+                delBtn.classList.add('hidden');
+            }
+            openModal('debtModal');
+        }
+
+        function saveDebt() {
+            const id = document.getElementById('editDebtId').value;
+            const title = document.getElementById('debtTitle').value.trim();
+            const remaining = parseFloat(document.getElementById('debtRemaining').value);
+            if (!title || isNaN(remaining)) return;
+
+            const debtObj = {
+                id: id || 'd' + Date.now(),
+                title,
+                remaining,
+                total: parseFloat(document.getElementById('debtTotal').value) || remaining,
+                monthly: parseFloat(document.getElementById('debtMonthly').value) || 0,
+                rate: parseFloat(document.getElementById('debtRate').value) || 0
+            };
+
+            if (id) {
+                const idx = state.debts.findIndex(x => x.id === id);
+                state.debts[idx] = debtObj;
+            } else {
+                state.debts.push(debtObj);
+            }
+            haptic('success');
+            closeAllModals();
+            saveState();
+        }
+
+        function deleteDebt() {
+            const id = document.getElementById('editDebtId').value;
+            state.debts = state.debts.filter(d => d.id !== id);
+            closeAllModals();
+            saveState();
+        }
+
+        function payDebtMonthly(id) {
+            const d = state.debts.find(x => x.id === id);
+            if (d && d.remaining > 0) {
+                d.remaining = Math.max(0, d.remaining - d.monthly);
+                haptic('success');
+                saveState();
+            }
+        }
+
+        // Custom Category
+        function openCategoryModal() {
+            document.getElementById('catName').value = '';
+            openModal('categoryModal');
+        }
+
+        function saveCategory() {
+            const name = document.getElementById('catName').value.trim();
+            if (!name) return;
+            state.categories.push({
+                id: 'c' + Date.now(),
+                name,
+                icon: document.getElementById('catIcon').value || '📌',
+                type: document.getElementById('catType').value,
+                bucket: document.getElementById('catBucket').value
+            });
+            haptic('success');
+            closeAllModals();
+            saveState();
+        }
+
+        // Partners Modal
+        function openPartnersModal() {
+            document.getElementById('p1NameInput').value = state.partners.p1.name;
+            document.getElementById('p1AvatarInput').value = state.partners.p1.avatar;
+            document.getElementById('p2NameInput').value = state.partners.p2.name;
+            document.getElementById('p2AvatarInput').value = state.partners.p2.avatar;
+            openModal('partnersModal');
+        }
+
+        function savePartners() {
+            state.partners.p1.name = document.getElementById('p1NameInput').value.trim() || 'Партнер 1';
+            state.partners.p1.avatar = document.getElementById('p1AvatarInput').value.trim() || '👨🏻';
+            state.partners.p2.name = document.getElementById('p2NameInput').value.trim() || 'Партнер 2';
+            state.partners.p2.avatar = document.getElementById('p2AvatarInput').value.trim() || '👩🏻';
+            haptic('success');
+            closeAllModals();
+            saveState();
+        }
+
+        // Telegram Sync
+        function openSyncModal() {
+            document.getElementById('importSyncCode').value = '';
+            openModal('syncModal');
+        }
+
+        function shareStateToTelegram() {
+            const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+            const text = `📊 Код оновлення нашого сімейного бюджету:
+
+${encoded}`;
+            if (tg) {
+                tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent('https://t.me')}&text=${encodeURIComponent(text)}`);
+            } else {
+                navigator.clipboard?.writeText(encoded);
+                alert('Код скопійовано в буфер обміну!');
+            }
+        }
+
+        function importStateFromCode() {
+            try {
+                const raw = document.getElementById('importSyncCode').value.trim();
+                const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+                if (parsed.partners && parsed.transactions) {
+                    state = parsed;
+                    saveState();
+                    haptic('success');
+                    closeAllModals();
+                    alert('Дані успішно синхронізовано!');
+                }
+            } catch (e) {
+                alert('Невірний формат коду синхронізації.');
+            }
+        }
+
+        // Charts
+        function renderCharts() {
+            const expByCat = {};
+            state.transactions.filter(t => t.type === 'expense').forEach(t => {
+                const cat = state.categories.find(c => c.id === t.categoryId);
+                const label = cat ? `${cat.icon} ${cat.name}` : 'Інше';
+                expByCat[label] = (expByCat[label] || 0) + t.amount;
+            });
+
+            const labels = Object.keys(expByCat);
+            const values = Object.values(expByCat);
+            const colors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+
+            if (expenseChartInstance) expenseChartInstance.destroy();
+            expenseChartInstance = new Chart(document.getElementById('expenseChart'), {
+                type: 'doughnut',
+                data: {
+                    labels,
+                    datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } } }
+            });
+
+            // Breakdown list
+            const totalExp = values.reduce((a, b) => a + b, 0) || 1;
+            document.getElementById('categoryBreakdownList').innerHTML = labels.map((l, i) => {
+                const pct = Math.round((values[i] / totalExp) * 100);
+                return `
+                    <div class="flex justify-between items-center text-xs">
+                        <span>${l}</span>
+                        <span class="font-bold">${formatMoney(values[i])} (${pct}%)</span>
+                    </div>
+                `;
+            }).join('');
+
+            // Partner Chart
+            let p1I = 0, p1E = 0, p2I = 0, p2E = 0;
+            state.transactions.forEach(t => {
+                if (t.partner === 'p1') t.type === 'income' ? p1I += t.amount : p1E += t.amount;
+                if (t.partner === 'p2') t.type === 'income' ? p2I += t.amount : p2E += t.amount;
+            });
+
+            if (partnerChartInstance) partnerChartInstance.destroy();
+            partnerChartInstance = new Chart(document.getElementById('partnerChart'), {
+                type: 'bar',
+                data: {
+                    labels: [state.partners.p1.name, state.partners.p2.name],
+                    datasets: [
+                        { label: 'Доходи', data: [p1I, p2I], backgroundColor: '#10b981', borderRadius: 6 },
+                        { label: 'Витрати', data: [p1E, p2E], backgroundColor: '#f43f5e', borderRadius: 6 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        // Smart Advisor
+        function renderAdvisor() {
+            let totalInc = 0, needs = 0, wants = 0, savings = 0;
+            let p1Inc = 0, p2Inc = 0;
+
+            state.transactions.forEach(t => {
+                if (t.type === 'income') {
+                    totalInc += t.amount;
+                    if (t.partner === 'p1') p1Inc += t.amount;
+                    if (t.partner === 'p2') p2Inc += t.amount;
+                } else {
+                    const cat = state.categories.find(c => c.id === t.categoryId);
+                    const b = cat?.bucket || 'needs';
+                    if (b === 'needs') needs += t.amount;
+                    else if (b === 'wants') wants += t.amount;
+                    else savings += t.amount;
+                }
+            });
+
+            const base = totalInc || 1;
+            const buckets = [
+                { name: 'Базові потреби (норма 50%)', actual: needs, targetPct: 50, color: 'bg-blue-500' },
+                { name: 'Бажання (норма 30%)', actual: wants, targetPct: 30, color: 'bg-amber-500' },
+                { name: 'Заощадження (норма 20%)', actual: savings, targetPct: 20, color: 'bg-emerald-500' }
+            ];
+
+            document.getElementById('rule503020Container').innerHTML = buckets.map(b => {
+                const pct = Math.round((b.actual / base) * 100);
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs font-semibold mb-1">
+                            <span>${b.name}</span>
+                            <span>${pct}% (${formatMoney(b.actual)})</span>
+                        </div>
+                        <div class="w-full h-2 bg-gray-500/15 rounded-full overflow-hidden">
+                            <div class="h-full ${b.color}" style="width: ${Math.min(100, pct)}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Fair split
+            const p1Share = totalInc > 0 ? Math.round((p1Inc / totalInc) * 100) : 50;
+            const p2Share = 100 - p1Share;
+            const totalBills = state.bills.reduce((acc, b) => acc + b.amount, 0);
+            document.getElementById('fairSplitContainer').innerHTML = `
+                <p>Частка доходу <strong>${state.partners.p1.name}</strong>: <strong>${p1Share}%</strong> | <strong>${state.partners.p2.name}</strong>: <strong>${p2Share}%</strong></p>
+                <p>Із загальних регулярних рахунків (<strong>${formatMoney(totalBills)}</strong>) справедливий внесок становить:</p>
+                <p>• ${state.partners.p1.name}: <strong>${formatMoney(Math.round(totalBills * p1Share / 100))}</strong></p>
+                <p>• ${state.partners.p2.name}: <strong>${formatMoney(Math.round(totalBills * p2Share / 100))}</strong></p>
+            `;
+
+            // Tips
+            const tips = [
+                '💡 Правило «Спочатку заплати собі»: переказуйте 10–20% у цілі заощаджень одразу в день отримання зарплати.',
+                '🔥 Метод лавини для боргів: спрямовуйте вільні кошти на кредит із найвищою відсотковою ставкою.',
+                '📅 Проводьте 15-хвилинну сімейну фінансову ревізію щонеділі ввечері, щоб узгодити плани на тиждень.'
+            ];
+            document.getElementById('smartTipsList').innerHTML = tips.map(tip => `
+                <div class="p-3 rounded-xl bg-gray-500/5 text-xs leading-relaxed">${tip}</div>
+            `).join('');
+        }
+
+        function renderAll() {
+            renderPartnersUI();
+            renderSummary();
+            renderTransactions();
+            renderGoalsAndPlans();
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>
